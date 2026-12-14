@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>en</string>
+  <key>CFBundleExecutable</key>
+  <string>NLSCodec</string>
+  <key>CFBundleIdentifier</key>
+  <string>org.nlsresearch.audio.NLSCodec</string>
+  <key>CFBundleInfoDictionaryVersion</key>
+  <string>6.0</string>
+  <key>CFBundleName</key>
+  <string>NLS Codec</string>
+  <key>CFBundlePackageType</key>
+  <string>BNDL</string>
+  <key>CFBundleShortVersionString</key>
+  <string>1.0</string>
+  <key>CFBundleVersion</key>
+  <string>1</string>
+  <key>CFBundleSignature</key>
+  <string>NLSC</string>
+  <key>AudioComponents</key>
+  <array>
+    <dict>
+      <key>type</key>
+      <string>adec</string>
+      <key>subtype</key>
+      <string>NLSC</string>
+      <key>manufacturer</key>
+      <string>nlsr</string>
+      <key>name</key>
+      <string>NLS Codec</string>
+      <key>version</key>
+      <integer>65536</integer>
+      <key>factoryFunction</key>
+      <string>NLSCodecFactory</string>
+      <key>sandboxSafe</key>
+      <true/>
+    </dict>
+    <dict>
+      <key>type</key>
+      <string>aenc</string>
+      <key>subtype</key>
+      <string>NLSC</string>
+      <key>manufacturer</key>
+      <string>nlsr</string>
+      <key>name</key>
+      <string>NLS Codec</string>
+      <key>version</key>
+      <integer>65536</integer>
+      <key>factoryFunction</key>
+      <string>NLSCodecFactory</string>
+      <key>sandboxSafe</key>
+      <true/>
+    </dict>
+  </array>
+</dict>
+</plist>

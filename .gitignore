@@ -1,2 +1,4 @@
 __pycache__/
 *.pyc
+avfoundation/build/
+apr12/build/

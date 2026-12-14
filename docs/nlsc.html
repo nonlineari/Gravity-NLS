@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NLS Codec — encoder and decoder</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #0b1020; color: #d7e0ea; }
+  body { font-family: "DejaVu Sans Mono", ui-monospace, monospace; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 72px; }
+  a { color: #9be7ff; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 0.12em; color: #9be7ff; font-weight: 700; }
+  h2 { margin: 32px 0 8px; font-size: 13px; letter-spacing: 0.14em; color: #5ae0d0; font-weight: 600; }
+  p, li { font-size: 13px; line-height: 1.55; color: #c5d0dc; }
+  .sub { color: #8ea0b5; margin: 8px 0 0; }
+  nav { margin-top: 14px; font-size: 13px; }
+  nav a { margin-right: 14px; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+  figure { margin: 18px 0 8px; }
+  figcaption { font-size: 12px; color: #8ea0b5; margin: 0 0 8px; }
+  svg { width: 100%; height: auto; display: block; background: #121828; border: 1px solid rgba(155,231,255,0.28); border-radius: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 8px 0 0; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #2a3548; vertical-align: top; }
+  th { color: #9be7ff; font-weight: 600; }
+  code { color: #e8c45a; font-size: 12px; }
+  .note { background: #121828; border: 1px solid #3a4858; border-radius: 8px; padding: 12px 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>NLS CODEC</h1>
+  <p class="sub">Encoder and decoder for <code>NLSC</code>. Version 1 is a 24-bit store. Version 2 is the portable coder’s three classes.</p>
+  <nav>
+    <a href="#roundtrip">Round trip</a>
+    <a href="#prepare">Prepare</a>
+    <a href="#encoder">Encoder</a>
+    <a href="#decoder">Decoder</a>
+    <a href="#container">Container</a>
+    <a href="#v2">Version 2</a>
+    <a href="#register">Registration</a>
+  </nav>
+
+  <h2 id="roundtrip">ROUND TRIP</h2>
+  <p>A sample inside the codec is a signed 32-bit word with the 24-bit value in the high bits and eight zero bits below. On the wire those 24 bits are little-endian. One second of version 1 is the same numbers as a 24-bit, 48 kHz WAVE file of the same channel layout. There is no transform, predictor, or entropy coder on that path.</p>
+  <figure>
+    <figcaption>ffmpeg <code>ff_nls_encoder</code> and <code>ff_nls_decoder</code>, with the <code>.nls</code> container around the packets.</figcaption>
+    <svg viewBox="0 0 1000 620" role="img" aria-labelledby="diagram-title">
+      <title id="diagram-title">NLS Codec encode and decode</title>
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M 0 0 L 10 5 L 0 10 z" fill="#5ae0d0"/>
+        </marker>
+      </defs>
+      <style>
+        .box { fill: #0b1020; stroke: #3a4858; stroke-width: 1.5; }
+        .wire { fill: #162033; stroke: #e8c45a; stroke-width: 1.5; }
+        .lab { fill: #d7e0ea; font: 13px ui-monospace, monospace; }
+        .small { fill: #8ea0b5; font: 11px ui-monospace, monospace; }
+        .head { fill: #9be7ff; font: 12px ui-monospace, monospace; letter-spacing: 0.08em; }
+        .line { stroke: #5ae0d0; stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+      </style>
+
+      <text class="head" x="70" y="36">ENCODE</text>
+      <text class="head" x="700" y="36">DECODE</text>
+
+      <rect class="box" x="40" y="52" width="280" height="64" rx="8"/>
+      <text class="lab" x="56" y="78">AVFrame · S32 interleaved</text>
+      <text class="small" x="56" y="98">high 24 bits hold the sample</text>
+
+      <path class="line" d="M180 116 V148"/>
+      <rect class="box" x="40" y="156" width="280" height="72" rx="8"/>
+      <text class="lab" x="56" y="182">nls_prepare</text>
+      <text class="small" x="56" y="202">48000 Hz · layout 1–8 · S32</text>
+      <text class="small" x="56" y="218">block_align = channels × 3</text>
+
+      <path class="line" d="M180 228 V260"/>
+      <rect class="box" x="40" y="268" width="280" height="72" rx="8"/>
+      <text class="lab" x="56" y="294">nls_encode_frame</text>
+      <text class="small" x="56" y="314">value = sample &gt;&gt; 8</text>
+      <text class="small" x="56" y="330">AV_WL24 writes 3 bytes</text>
+
+      <path class="line" d="M180 340 V372"/>
+      <rect class="wire" x="40" y="380" width="280" height="56" rx="8"/>
+      <text class="lab" x="56" y="404">packet · pcm_s24le</text>
+      <text class="small" x="56" y="422">interleaved, little-endian</text>
+
+      <path class="line" d="M320 408 H400"/>
+      <rect class="wire" x="408" y="360" width="184" height="96" rx="8"/>
+      <text class="lab" x="424" y="388">.nls file</text>
+      <text class="small" x="424" y="408">16-byte NLSC header</text>
+      <text class="small" x="424" y="426">then the packets</text>
+      <text class="small" x="424" y="444">probe score max</text>
+
+      <path class="line" d="M592 408 H680"/>
+      <rect class="wire" x="688" y="380" width="272" height="56" rx="8"/>
+      <text class="lab" x="704" y="404">packet · pcm_s24le</text>
+      <text class="small" x="704" y="422">partial frame is dropped</text>
+
+      <path class="line" d="M824 380 V340"/>
+      <rect class="box" x="688" y="268" width="272" height="72" rx="8"/>
+      <text class="lab" x="704" y="294">nls_decode_frame</text>
+      <text class="small" x="704" y="314">u = AV_RL24</text>
+      <text class="small" x="704" y="330">sample = u &lt;&lt; 8</text>
+
+      <path class="line" d="M824 268 V228"/>
+      <rect class="box" x="688" y="156" width="272" height="72" rx="8"/>
+      <text class="lab" x="704" y="182">nls_prepare</text>
+      <text class="small" x="704" y="202">same profile as the encoder</text>
+      <text class="small" x="704" y="218">sign bit lands in bit 31</text>
+
+      <path class="line" d="M824 156 V116"/>
+      <rect class="box" x="688" y="52" width="272" height="64" rx="8"/>
+      <text class="lab" x="704" y="78">AVFrame · S32</text>
+      <text class="small" x="704" y="98">low 8 bits are zero</text>
+
+      <text class="head" x="40" y="490">ONE SAMPLE</text>
+      <text class="small" x="40" y="514">S32   ssss ssss ssss ssss ssss ssss 0000 0000</text>
+      <text class="small" x="40" y="534">wire  [s0] [s1] [s2]    little-endian of the high 24 bits</text>
+      <text class="small" x="40" y="562">Version 1 bitrate = channels × 3 × 8 × 48000.</text>
+      <text class="small" x="40" y="582">Stereo is 2 304 000 bit/s. A 30.037 s mix is 1 441 792 frames.</text>
+    </svg>
+  </figure>
+
+  <h2 id="prepare">PREPARE</h2>
+  <p><code>nls_prepare</code> is the init for both <code>ff_nls_encoder</code> and <code>ff_nls_decoder</code>. The rate must be unset or 48000, and is then set to 48000. The channel count must be 1 through 8. An unspecified order is replaced with the Gravity layout for that count. A named layout must already be that layout: mono, stereo, 3.0, quad, 5.0, 5.1, 6.1, or 7.1. The sample format is <code>AV_SAMPLE_FMT_S32</code>. Coded and raw depth are both 24. <code>block_align</code> is three bytes times the channel count, and <code>bit_rate</code> is that block times 8 times 48000.</p>
+
+  <h2 id="encoder">ENCODER</h2>
+  <p><code>ff_nls_encoder</code> is codec id <code>nls</code>, type audio. Capabilities are <code>DR1</code>, variable frame size, and encoder-reordered opaque. <code>nls_encode_init</code> only calls prepare. <code>nls_encode_frame</code> asks for a buffer of <code>nb_samples × channels × 3</code> bytes. Each interleaved S32 word is shifted right by 8, and <code>AV_WL24</code> stores those bits. A null frame returns without a packet. The encoder does not inspect loudness, true peak, or the nonlineari alias. Those stay in the Gravity sidecar.</p>
+
+  <h2 id="decoder">DECODER</h2>
+  <p><code>ff_nls_decoder</code> uses the same id, the same sample format, and the same eight layouts. Its capability is <code>DR1</code>. An empty packet produces no frame. A buffer shorter than one interleaved frame is invalid. Any trailing bytes that do not fill a frame are removed before the sample count is taken. Each little-endian 24-bit word is shifted left by 8 into the S32 plane, which places the sign in bit 31 and leaves the low byte clear. The function returns the number of bytes consumed.</p>
+
+  <h2 id="container">CONTAINER</h2>
+  <p>The codec packets are raw. <code>ff_nls_muxer</code> writes the identity in front of them: four bytes <code>NLSC</code>, version 1, the channel count, a zero reserved halfword, the rate 48000, and a zero reserved word. It accepts one audio stream, codec id <code>nls</code>, 48000 Hz, and a profile layout. <code>ff_nls_demuxer</code> selects the file by that magic. WAV and AIFF demuxers do not. Duration is the payload size divided by <code>block_align</code>. Packet read and seek are the PCM helpers.</p>
+  <table>
+    <thead><tr><th>Offset</th><th>Size</th><th>Field</th></tr></thead>
+    <tbody>
+      <tr><td>0</td><td>4</td><td><code>NLSC</code></td></tr>
+      <tr><td>4</td><td>1</td><td>version 1</td></tr>
+      <tr><td>5</td><td>1</td><td>channels, 1–8</td></tr>
+      <tr><td>6</td><td>2</td><td>reserved, zero</td></tr>
+      <tr><td>8</td><td>4</td><td>48000, little-endian</td></tr>
+      <tr><td>12</td><td>4</td><td>reserved, zero</td></tr>
+      <tr><td>16</td><td></td><td>interleaved pcm_s24le</td></tr>
+    </tbody>
+  </table>
+
+  <h2 id="v2">VERSION 2</h2>
+  <p>The ffmpeg drop-in stops at version 1. <code>avfoundation/nls_bytes.c</code> is the portable coder. It keeps the same high-24 S32 sample. <code>nls_file_encode</code> writes a version-2 header and one of three classes. <code>nls_coder_encode_frame</code> and <code>nls_coder_decode_frame</code> walk one interleaved frame. The predictor starts at zero and is per channel.</p>
+  <table>
+    <thead><tr><th>Class</th><th>Encode</th><th>Decode</th><th>Bytes per sample</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>nonloss</td>
+        <td>store the 24-bit sample</td>
+        <td>read the 24-bit sample</td>
+        <td>3</td>
+      </tr>
+      <tr>
+        <td>lossless</td>
+        <td>residual = sample − predictor, then predictor = sample</td>
+        <td>sample = predictor + residual, then predictor = sample</td>
+        <td>1–4, the narrowest width that holds every residual</td>
+      </tr>
+      <tr>
+        <td>lossy</td>
+        <td>one signed byte, residual ÷ quantum, clamped to −128…127. The predictor adds that quantum back.</td>
+        <td>the predictor adds the byte × quantum, then rounds to 24-bit</td>
+        <td>1</td>
+      </tr>
+    </tbody>
+  </table>
+  <p>Version 2 stores the sample rate as little-endian binary32. Speaker count stays 1 to 8. Channel-split WAVs are not part of the catalog file.</p>
+
+  <h2 id="register">REGISTRATION</h2>
+  <p><code>scripts/apply-ffmpeg.py</code> copies <code>nlscodec.h</code>, <code>nlscodec.c</code>, and <code>nlsformat.c</code> into an FFmpeg n9.0.2 tree. <code>AV_CODEC_ID_NLS</code> is inserted after <code>AV_CODEC_ID_APPLE_APAC</code> and before the subtitle ids. The descriptor marks the codec intra-only and lossless. <code>utils.c</code> reports a 24-bit sample size. <code>allcodecs.c</code> declares <code>ff_nls_encoder</code> and <code>ff_nls_decoder</code>. <code>allformats.c</code> declares <code>ff_nls_demuxer</code> and <code>ff_nls_muxer</code>. The Makefiles compile <code>nlscodec.o</code> and <code>nlsformat.o</code>. Configure discovers the symbols from the extern lines. This repository does not build or install that ffmpeg.</p>
+  <div class="note">
+    <p>After that library is installed, <code>ffmpeg -codecs</code> lists <code>nls</code>. gst-libav, Sushi, and VLC’s avcodec plugin use the same <code>libavcodec.so.63</code>. The portable check is <code>make -C avfoundation</code>. The profile check is <code>tools/nls_profile.py</code>.</p>
+  </div>
+</div>
+</body>
+</html>
